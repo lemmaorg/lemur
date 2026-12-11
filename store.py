@@ -810,9 +810,15 @@ class DataStore:
 
     # ── Wallpaper ──────────────────────────────────────────────────────────────
 
+    _WALLPAPER_EXTS = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'}
+
     def save_wallpaper(self, data: bytes, ext: str) -> Path:
         """Save wallpaper image bytes. ext should be 'jpg', 'png', 'webp', etc."""
-        ext = ext.lstrip('.').lower() or 'jpg'
+        # ext comes from the uploaded filename, so whitelist it — otherwise a
+        # crafted name ('x./../../evil') could put the file outside the data dir.
+        ext = ext.lstrip('.').lower()
+        if ext not in self._WALLPAPER_EXTS:
+            ext = 'jpg'
         p = _data_dir() / f'wallpaper.{ext}'
         # Remove any old wallpaper with a different extension
         for old in _data_dir().glob('wallpaper.*'):
@@ -928,12 +934,25 @@ class DataStore:
         if 'lemur-backup.json' not in names:
             return {'success': False, 'error': 'This file is not a Lemur library backup.'}
 
-        self._snapshot('pre-restore')
         root    = _data_dir()
         members = [n for n in names if n.startswith('data/') and not n.endswith('/')]
 
+        # Zip-slip guard: a crafted archive can name entries like
+        # 'data/../../Startup/x.bat' or 'data/C:/...' to write outside the
+        # data folder. Refuse the whole file (before touching anything) if any
+        # entry would land outside root.
+        root_resolved = root.resolve()
+        dests = {}
+        for n in members:
+            dest = (root / n[len('data/'):]).resolve()
+            if dest == root_resolved or not dest.is_relative_to(root_resolved):
+                return {'success': False, 'error': 'This backup file is damaged or unsafe and was not restored.'}
+            dests[n] = dest
+
+        self._snapshot('pre-restore')
+
         def _extract(n):
-            dest = root / n[len('data/'):]
+            dest = dests[n]
             dest.parent.mkdir(parents=True, exist_ok=True)
             _write_bytes(dest, zf.read(n))
 

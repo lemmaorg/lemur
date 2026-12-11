@@ -1,5 +1,5 @@
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const path   = require('path');
 const http   = require('http');
 const net    = require('net');
@@ -21,7 +21,8 @@ const PARTITION = 'persist:lemur';
 // where Chromium's GPU process crashes with the system's graphics driver.
 app.commandLine.appendSwitch('disable-gpu');
 app.commandLine.appendSwitch('disable-software-rasterizer');
-app.commandLine.appendSwitch('no-sandbox');
+// NOTE: Chromium's renderer sandbox stays ON. It is unrelated to the GPU
+// crashes above, and turning it off ('no-sandbox') removes a security layer.
 app.commandLine.appendSwitch('disable-gpu-sandbox');
 app.disableHardwareAcceleration();
 
@@ -58,6 +59,7 @@ const TIMEOUT_MS  = 60000;   // first-ever cold PyInstaller start can be slow
 let mainWindow   = null;
 let splashWindow = null;
 let flaskProcess = null;
+let appQuitting  = false;   // set on shutdown so a backend exit is never mistaken for a failed start
 let backendReady = false;
 let portAssigned = false;   // true once startFlask() locks in the real port
 
@@ -243,14 +245,20 @@ function startFlask() {
         tryNext(rest);
       });
 
+      let started = false;
       proc.stderr.once('data', (d) => {
+        started = true;
         log(`Flask started with '${cmd}': ${d.toString().trim()}`);
         flaskProcess = proc;
         wireProcessLogging(proc, 'Flask');
         pollUntilReady(resolve, reject);
       });
 
-      proc.on('exit', () => { if (!flaskProcess) tryNext(rest); });
+      // Fall through to the next interpreter only if THIS one never came up.
+      // (Checking the shared flaskProcess here misfired on quit: the shutdown
+      // code nulls it before the kill lands, so a normal exit looked like a
+      // failed start and spawned 'python3'.)
+      proc.on('exit', () => { if (!started && !appQuitting) tryNext(rest); });
     }
 
     tryNext(pythonCandidates);
@@ -572,19 +580,33 @@ app.whenReady().then(() => {
   });
 });
 
+// Stop the backend AND anything it spawned. In dev, Python is launched via a
+// shell (shell: true), so proc.kill() on Windows only ends cmd.exe and leaves
+// python.exe running in the background, still holding its port. taskkill /T
+// ends the whole process tree.
+function stopBackend() {
+  const proc = flaskProcess;
+  flaskProcess = null;
+  if (!proc || proc.exitCode !== null) return;
+  if (process.platform === 'win32' && proc.pid) {
+    try {
+      spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true });
+      return;
+    } catch (_) { /* fall back to a plain kill below */ }
+  }
+  try { proc.kill(); } catch (_) {}
+}
+
 app.on('window-all-closed', () => {
   log('All windows closed');
-  if (flaskProcess) {
-    try { flaskProcess.kill(); } catch (_) {}
-    flaskProcess = null;
-  }
+  appQuitting = true;
+  stopBackend();
   if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('before-quit', () => {
-  if (flaskProcess) {
-    try { flaskProcess.kill(); } catch (_) {}
-  }
+  appQuitting = true;
+  stopBackend();
 });
 
 app.on('activate', () => {
