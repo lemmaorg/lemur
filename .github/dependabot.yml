@@ -1,0 +1,27 @@
+# Weekly pull requests for outdated or vulnerable dependencies.
+# Security updates arrive as soon as an advisory is published, if Dependabot
+# security updates are enabled in the repository's settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Batch the small, low-risk bumps into one PR. Electron majors stay
+      # separate: each needs a manual test pass.
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: [electron]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -57,3 +57,7 @@ icon-preview*.html
 
 # Internal planning docs — kept local, not shipped in the product repo.
 LAUNCH_CHECKLIST.md
+
+# Internal design notes and prototypes — kept locally, not part of the product
+REDESIGN_PLAN.md
+mockups/

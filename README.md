@@ -7,7 +7,48 @@
   A desktop app for Windows and macOS. Free and open source. Made by <b>Lemma</b>.
 </p>
 
+<p align="center">
+  <a href="../../releases/latest"><b>Download for Windows or macOS</b></a>
+  &nbsp;·&nbsp; no account &nbsp;·&nbsp; no cloud &nbsp;·&nbsp; no telemetry
+</p>
+
+<p align="center">
+  <img src="docs/images/speed-reading.gif" alt="Speed reading Alice's Adventures in Wonderland: the word display and the highlight on the page move together" width="860">
+</p>
+
 ---
+
+## See it in action
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/library.png" alt="The Lemur library with four books">
+      <p align="center"><b>Your library</b><br>PDFs and EPUBs with their covers, sorted into collections.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/page-view.png" alt="Page view of an EPUB with the current word highlighted">
+      <p align="center"><b>Read the real page</b><br>The highlight follows your place while the word display reads to you.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/two-column.gif" alt="A two-column PDF: the reading highlight moves from the bottom of the first column to the top of the second">
+      <p align="center"><b>Two-column papers, read in the right order</b><br>Column by column, not straight across.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/lang-ar.png" alt="Lemur with its interface in Arabic, laid out right to left">
+      <p align="center"><b>11 interface languages</b><br>Including right-to-left Arabic and Urdu.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/themes.png" alt="The reader in the Warm Sepia, Light and Nord themes">
+  <br><em>Colour themes: Warm Sepia, Light and Nord (plus Dark, Dracula and your own).</em>
+</p>
+
+<sub>Screenshots use public-domain books from <a href="https://www.gutenberg.org">Project Gutenberg</a>.</sub>
 
 ## What it does
 

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Lemur doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't attach books you don't have the right to share.
+        For a **security** problem, follow [SECURITY.md](https://github.com/lemmaorg/lemur/blob/main/SECURITY.md) instead of opening an issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open an EPUB…
+        2. Switch to page view…
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Lemur version
+      description: Settings → About shows it.
+      placeholder: "0.5.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux (from source)]
+    validations:
+      required: true
+  - type: dropdown
+    id: filetype
+    attributes:
+      label: File type, if it's about a book
+      options: [Not about a book, PDF, EPUB]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: |
+        Windows: `%TEMP%\lemur-electron.log` · macOS: the `lemur-electron.log` file in `$TMPDIR`.
+        Check it for anything private (file paths, book titles) before pasting.
+      render: text
