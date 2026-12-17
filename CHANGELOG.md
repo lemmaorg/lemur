@@ -3,7 +3,7 @@
 All notable changes to Lemur. Versions follow the version in `package.json`;
 installers are on the [Releases](../../releases) page.
 
-## Unreleased
+## 0.5.2 — 2026-12-17
 
 ### Security
 - **Electron 31 → 45** (Chromium 126 → 156), bringing over a year of browser
