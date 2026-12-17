@@ -71,5 +71,30 @@ class RequestGuard(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
 
 
+class SecurityHeaders(unittest.TestCase):
+    def setUp(self):
+        lemur_app.app.config['TESTING'] = True
+        self.client = lemur_app.app.test_client()
+
+    def csp(self, path):
+        r = self.client.get(path, base_url=OWN, headers={'Sec-Fetch-Site': 'none'})
+        return r, dict(d.strip().split(' ', 1) for d in r.headers['Content-Security-Policy'].split(';'))
+
+    def test_page_may_only_load_and_talk_to_this_server(self):
+        r, csp = self.csp('/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(csp['default-src'], "'self'")
+        self.assertEqual(csp['connect-src'], "'self'")
+        self.assertEqual(csp['object-src'], "'none'")
+        self.assertEqual(csp['frame-ancestors'], "'none'")
+        self.assertNotIn('unsafe-eval', r.headers['Content-Security-Policy'])
+        for directive in ('script-src', 'img-src', 'font-src', 'media-src', 'style-src'):
+            self.assertNotIn('http', csp[directive], directive)   # no remote hosts
+
+    def test_api_responses_carry_the_headers_too(self):
+        r, _ = self.csp('/healthz')
+        self.assertEqual(r.headers['X-Content-Type-Options'], 'nosniff')
+
+
 if __name__ == '__main__':
     unittest.main()

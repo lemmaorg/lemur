@@ -67,6 +67,34 @@ def _guard_local_only():
     if reason:
         return jsonify({'success': False, 'error': 'Forbidden', 'reason': reason}), 403
 
+
+# Content-Security-Policy: the page may only load and talk to this local
+# server. Book text is shown in the page, so even if some of it ever slipped
+# through as markup, it couldn't pull in remote scripts, images or fonts, or
+# send data anywhere. Inline <script>/style stay allowed for now — the frontend
+# is a single inline-script page; moving that to files would let us drop
+# 'unsafe-inline' for scripts.
+_CSP = '; '.join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+
+@app.after_request
+def _security_headers(resp):
+    resp.headers.setdefault('Content-Security-Policy', _CSP)
+    resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    return resp
+
 # Keep last uploaded PDF in memory so /page-image can serve pages on demand.
 _doc = None
 

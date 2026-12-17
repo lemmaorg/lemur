@@ -370,11 +370,12 @@ function createMainWindow() {
 
   // Capture renderer console output (esp. uncaught errors) into electron.log,
   // so a JS error that silently kills the page is diagnosable without DevTools.
-  mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    // level: 0=log 1=warning 2=error 3=info
-    if (level >= 2) {
+  // Electron 35+ passes one details object; level is 'debug' | 'info' |
+  // 'warning' | 'error'. (The old positional arguments go away in Electron 47.)
+  mainWindow.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    if (level === 'warning' || level === 'error') {
       const src = (sourceId || '').split('/').pop();
-      log(`[renderer console:${level}] ${message}  (${src}:${line})`);
+      log(`[renderer ${level}] ${message}  (${src}:${lineNumber})`);
     }
   });
   // Also surface preload/uncaught exceptions in the renderer.
@@ -477,11 +478,16 @@ function createMainWindow() {
     const panelParam = (() => { try { return new URL(url).searchParams.get('panel') || 'panel'; } catch(_) { return 'panel'; } })();
     const titles = { illus: 'Illustration', sidebar: 'Sidebar', reader: 'Reader' };
     log(`Opening panel window: ${url}`);
+    // The pop-out player is a short strip (~130px). Electron 39+ enforces
+    // minHeight on window.open() children, so the default 300px minimum
+    // would stretch it into a tall box.
+    const compact = panelParam === 'player' ? { minHeight: 110 } : {};
     return {
       action: 'allow',
       overrideBrowserWindowOptions: panelWindowOptions({
         width: fw, height: fh,
         title: `Lemur — ${titles[panelParam] || 'Panel'}`,
+        ...compact,
       }),
     };
   });

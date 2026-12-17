@@ -5,7 +5,15 @@ installers are on the [Releases](../../releases) page.
 
 ## Unreleased
 
+### Security
+- **Electron 31 → 45** (Chromium 126 → 156), bringing over a year of browser
+  security fixes. macOS builds now need macOS 13 or newer.
+- The app page now has a Content-Security-Policy: it can only load from and
+  connect to Lemur's own local server.
+
 ### Fixed
+- The pop-out player opens as its compact strip again (newer Electron
+  enforced the panels' 300 px minimum height).
 - **Page view jumped to the contents page.** In books with a linked table of
   contents, "go to the current page" (and anything else that looks up a page)
   could land on the contents page instead, because the contents links shared
