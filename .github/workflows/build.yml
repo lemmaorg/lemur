@@ -34,7 +34,7 @@ jobs:
             os: windows-latest
             mac_arch: ''
           - name: macOS (Apple Silicon)
-            os: macos-14            # arm64 runner
+            os: macos-15            # arm64 runner (macos-14 was retired by GitHub)
             mac_arch: arm64
           # Intel Macs aren't built (Apple Silicon covers Macs from late 2020
           # on). To add them back:
