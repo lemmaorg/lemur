@@ -13,7 +13,12 @@ const { migratePartition } = require('./migrate');
 // 'ready' so Chromium's profile lands there, and pass the same folder to the
 // backend (LEMUR_DATA_DIR) so the two can never disagree.
 app.setName('Lemur');
-const USER_DATA = path.join(app.getPath('appData'), 'Lemur');
+// Dev only: LEMUR_PROFILE_DIR runs from source against a separate, isolated
+// profile (demo screenshots, manual testing) and turns off every legacy-data
+// migration, so nothing from the real Lemur/Lemma folders is copied into it.
+const PROFILE_DIR = !app.isPackaged && process.env.LEMUR_PROFILE_DIR
+  ? path.resolve(process.env.LEMUR_PROFILE_DIR) : null;
+const USER_DATA = PROFILE_DIR || path.join(app.getPath('appData'), 'Lemur');
 app.setPath('userData', USER_DATA);
 const PARTITION = 'persist:lemur';
 
@@ -193,6 +198,7 @@ function startFlask() {
     portAssigned = true;   // window may now load FLASK_URL (the real port)
     log(`Using backend port ${FLASK_PORT}`);
     const backendEnv = { LEMUR_ELECTRON: '1', PYTHONUNBUFFERED: '1', LEMUR_PORT: String(FLASK_PORT), LEMUR_DATA_DIR: USER_DATA };
+    if (PROFILE_DIR) backendEnv.LEMUR_NO_MIGRATE = '1';
 
     // ── Production: spawn the frozen PyInstaller backend ──────────────────
     // electron-builder ships the one-folder build under
@@ -537,8 +543,11 @@ app.whenReady().then(() => {
   log('Electron app ready');
   // Carry UI preferences over from the pre-Lemur storage partition. Must run
   // before any window opens: opening one creates the new partition folder.
-  try { migratePartition({ userData: USER_DATA, appData: app.getPath('appData'), log }); }
-  catch (e) { log('[migrate] skipped: ' + e.message); }
+  if (PROFILE_DIR) log(`[profile] isolated profile: ${PROFILE_DIR} (migrations off)`);
+  else {
+    try { migratePartition({ userData: USER_DATA, appData: app.getPath('appData'), log }); }
+    catch (e) { log('[migrate] skipped: ' + e.message); }
+  }
   // Show the branded splash window INSTANTLY (its own short-lived window — never
   // navigated, so it can't affect the main window's drag regions). The main
   // window is created hidden and revealed only once Flask has rendered.

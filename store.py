@@ -113,7 +113,10 @@ def _data_dir() -> Path:
         # empty, not-yet-copied library.
         with _LOCK:
             if not _migration_checked:
-                migrate_legacy_data(p)
+                # LEMUR_NO_MIGRATE: set by Electron for an isolated dev profile
+                # (LEMUR_PROFILE_DIR), which must never pull in real user data.
+                if os.environ.get('LEMUR_NO_MIGRATE') != '1':
+                    migrate_legacy_data(p)
                 _migration_checked = True
     return p
 

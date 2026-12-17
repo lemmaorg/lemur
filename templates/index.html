@@ -3328,8 +3328,9 @@
     letter-spacing: 0.02em;
     align-items: baseline;
   }
-  .orp-pre  { flex: 1; text-align: right; opacity: 0.65; white-space: pre; }
-  .orp-post { flex: 1; text-align: left;  opacity: 0.65; white-space: pre; }
+  /* Logical alignment so both halves hug the pivot in LTR and RTL words alike */
+  .orp-pre  { flex: 1; text-align: end;   opacity: 0.65; white-space: pre; }
+  .orp-post { flex: 1; text-align: start; opacity: 0.65; white-space: pre; }
   .orp-pivot { flex: 0 0 auto; color: var(--hl-color); text-shadow: var(--strip-text-shadow, 0 0 18px var(--hl-glow)); }
 
   /* Immersive: block-level flex spanning the full content width, so the pivot
@@ -9392,8 +9393,11 @@ function prependBackward() {
     html += `<span class="w" id="w${i}" data-i="${i}">${escHtml(state.words[i])}</span> `;
   const tmp = document.createElement('span');
   tmp.innerHTML = html;
+  // Insert in document order before the old first node. (Taking lastChild
+  // each time with a FIXED ref reversed the chunk: every node landed after the
+  // one inserted before it, so scrolled-back text read backwards.)
   const ref = wordsContainer.firstChild;
-  while (tmp.lastChild) wordsContainer.insertBefore(tmp.lastChild, ref);
+  while (tmp.firstChild) wordsContainer.insertBefore(tmp.firstChild, ref);
   state.windowStart = newStart;
   computeLineGroups(); setupCtxObserver();
   if (typeof window._srchApplyMarks === 'function') window._srchApplyMarks();
@@ -9886,8 +9890,8 @@ $('pages-container').addEventListener('click', e => {
   e.stopPropagation();
   if (hs.dataset.uri) {
     openExternalLink(hs.dataset.uri);
-  } else if (hs.dataset.page != null) {
-    const pg0 = +hs.dataset.page;
+  } else if (hs.dataset.linkPage != null) {
+    const pg0 = +hs.dataset.linkPage;
     const wi = state.pageWordOffsets[pg0] !== undefined ? state.pageWordOffsets[pg0] : 0;
     jumpToWord(wi);
   }
@@ -10436,12 +10440,17 @@ function applyTxAnim(el) {
 function getOrpIndex(word) {
   return Math.max(0, Math.floor(word.length * 0.30));
 }
+const _RTL_CHARS = /[֐-ࣿיִ-﷿ﹰ-﻿]/;   // Hebrew, Arabic, Syriac, Thaana… + presentation forms
 function buildOrpHtml(word) {
   const pi   = getOrpIndex(word);
   const pre  = escHtml(word.slice(0, pi));
   const piv  = escHtml(word[pi] || '');
   const post = escHtml(word.slice(pi + 1));
-  return `<span class="orp-word"><span class="orp-pre">${pre}</span><span class="orp-pivot">${piv}</span><span class="orp-post">${post}</span></span>`;
+  // The word's own direction, not the UI's: under the Arabic/Urdu interface the
+  // page is dir=rtl and the three-part flex row was mirrored, so "Alice"
+  // rendered as "ice l A".
+  const dir = _RTL_CHARS.test(word) ? 'rtl' : 'ltr';
+  return `<span class="orp-word" dir="${dir}"><span class="orp-pre">${pre}</span><span class="orp-pivot">${piv}</span><span class="orp-post">${post}</span></span>`;
 }
 
 function tick() {
@@ -10579,7 +10588,10 @@ function buildPagesView() {
           hs.dataset.uri = ln.uri;
           hs.title = ln.uri;
         } else if (ln.page != null) {
-          hs.dataset.page = ln.page;
+          // data-link-page, NOT data-page: page cards are looked up everywhere
+          // with [data-page="N"], and a contents-page link to page N would match
+          // first, so "go to the current page" scrolled to the contents page.
+          hs.dataset.linkPage = ln.page;
           hs.title = t('ui.link.gotopage') + ' ' + (ln.page + 1);
         }
         linkOverlay.appendChild(hs);

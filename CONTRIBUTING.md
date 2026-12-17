@@ -13,6 +13,19 @@ npm test                          # Node tests, then Python tests
 
 See [BUILD.md](BUILD.md) for packaging installers.
 
+### Testing without touching your own library
+
+`npm start` uses your real Lemur data folder. To try things on a throwaway
+library instead, point the app at a separate profile folder. It starts empty
+and never copies in data from your real Lemur (or older Lemma) folders:
+
+```bash
+LEMUR_PROFILE_DIR=./tmp-profile npm start            # macOS / Linux / Git Bash
+$env:LEMUR_PROFILE_DIR="./tmp-profile"; npm start     # PowerShell
+```
+
+This only works when running from source; installed builds ignore it.
+
 ## Before you open a pull request
 
 - **Run `npm test`.** CI runs the same suite on every push and pull request.

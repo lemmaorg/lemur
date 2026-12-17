@@ -114,6 +114,28 @@ class MigrationIsAtomicForCallers(unittest.TestCase):
             self.assertTrue(seen['library'])
 
 
+class IsolatedProfileNeverMigrates(unittest.TestCase):
+    def test_lemur_no_migrate_skips_the_legacy_copy(self):
+        # Set by Electron for LEMUR_PROFILE_DIR (demo/test profiles): real user
+        # data must never be pulled into such a profile.
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(os.environ, {'LEMUR_DATA_DIR': d, 'LEMUR_NO_MIGRATE': '1'}), \
+                mock.patch.object(store, '_migration_checked', False), \
+                mock.patch.object(store, 'migrate_legacy_data') as migrate:
+            store._data_dir()
+            migrate.assert_not_called()
+
+    def test_migration_still_runs_normally(self):
+        env = {k: v for k, v in os.environ.items() if k != 'LEMUR_NO_MIGRATE'}
+        with tempfile.TemporaryDirectory() as d:
+            env['LEMUR_DATA_DIR'] = d
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(store, '_migration_checked', False), \
+                    mock.patch.object(store, 'migrate_legacy_data') as migrate:
+                store._data_dir()
+                migrate.assert_called_once()
+
+
 class ResolveDataDir(unittest.TestCase):
     def test_lemur_data_dir_env_wins(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'LEMUR_DATA_DIR': d}):
