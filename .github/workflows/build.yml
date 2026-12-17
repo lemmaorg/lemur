@@ -3,11 +3,17 @@ name: Build installers
 # Builds the Lemur desktop installers for Windows and macOS and publishes them,
 # with the auto-update metadata, as a GitHub Release of this repository.
 #
-# Each matrix job, on its own native runner:
-#   1. freezes the Flask backend with PyInstaller (no cross-compiling)
-#   2. packages the Electron app + frozen backend with electron-builder
-#   3. uploads the installer + latest.yml / latest-mac.yml to the Release
-#      named after the version in package.json (created if needed)
+# 1. `draft` creates the Release for the version in package.json as a DRAFT
+#    (invisible to users and to the auto-updater).
+# 2. Each matrix job, on its own native runner, freezes the Flask backend with
+#    PyInstaller, packages the Electron app with electron-builder and uploads
+#    the installer + latest.yml / latest-mac.yml to that draft.
+# 3. `publish` makes the Release live only once every platform succeeded.
+#
+# Creating the draft up front stops the two builds racing to create the
+# Release (the loser got "422 already_exists" and failed), and a failed
+# platform never leaves a half-finished release live. If a platform fails,
+# fix it and re-run the failed job: the draft is still there to upload to.
 #
 # Installed copies of Lemur poll this repository's Releases for updates (see
 # `publish` in electron-builder.config.js).
@@ -22,8 +28,35 @@ permissions:
   contents: write
 
 jobs:
+  draft:
+    name: Create draft release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Create the draft (or reuse it on a re-run)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --json isDraft --jq .isDraft > state.txt 2>/dev/null; then
+            if [ "$(cat state.txt)" = "true" ]; then
+              echo "Reusing existing draft $TAG"
+            else
+              echo "::error::$TAG is already published. Bump the version in package.json before building again."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --draft --title "Lemur ${TAG#v}" --target "$GITHUB_SHA" \
+              --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)."
+          fi
+
   build:
     name: ${{ matrix.name }}
+    needs: draft
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -75,3 +108,17 @@ jobs:
           # The workflow's own token can publish to this repository's Releases.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --config electron-builder.config.js --publish always
+
+  publish:
+    name: Publish release
+    needs: [draft, build]      # runs only if every platform built and uploaded
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the release live
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[].name'
+          gh release edit "$TAG" --draft=false --latest
