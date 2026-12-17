@@ -7,7 +7,7 @@ from tests import sandbox  # noqa: F401  (must be first: isolates user folders)
 import random
 import unittest
 
-import fitz
+import pymupdf as fitz
 
 import app
 

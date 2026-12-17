@@ -20,6 +20,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Held at 1.x: 2.x adds ~110 MB of ML dependencies (onnxruntime,
+      # pymupdf-layout) that Lemur doesn't use, and lays out some EPUBs
+      # differently, which would move saved page annotations. 1.x fixes and
+      # security patches still come through.
+      - dependency-name: pymupdf
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /

@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify, send_file
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF (the bare "fitz" name is deprecated in 2.x)
 import os
 import io
 import sys
