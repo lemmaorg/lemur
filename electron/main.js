@@ -274,15 +274,17 @@ function startFlask() {
 /* ─────────────────────────────────────────────────────────────
    Window helpers
 ───────────────────────────────────────────────────────────── */
-// Resolve the Windows window/taskbar icon. On macOS the icon comes from the
-// .icns inside the .app bundle, so BrowserWindow needs no explicit icon there
+// Resolve the window/taskbar icon: icon.ico on Windows, icon.png on Linux
+// (Electron can't read .ico there). On macOS the icon comes from the .icns
+// inside the .app bundle, so BrowserWindow needs no explicit icon there
 // — return undefined and let Electron use the bundle icon.
-// Packaged (Windows): shipped unpacked via extraResources. Dev: build/ folder.
+// Packaged: shipped unpacked via extraResources. Dev: build/ folder.
 function appIconPath() {
   if (process.platform === 'darwin') return undefined;
+  const file = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
   return app.isPackaged
-    ? path.join(process.resourcesPath, 'icon.ico')
-    : path.join(__dirname, '..', 'build', 'icon.ico');
+    ? path.join(process.resourcesPath, file)
+    : path.join(__dirname, '..', 'build', file);
 }
 
 function panelWindowOptions(extra = {}) {

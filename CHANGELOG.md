@@ -3,6 +3,18 @@
 All notable changes to Lemur. Versions follow the version in `package.json`;
 installers are on the [Releases](../../releases) page.
 
+## Unreleased
+
+### Added
+- **Linux installers:** a `.deb` for Debian and Ubuntu, and an AppImage for
+  other distributions (x64; Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+- **Intel Mac installers** alongside the Apple Silicon ones.
+
+### Changed
+- The release workflow tests every platform's build before keeping it, can do
+  a dry run that builds without releasing, and publishes all platforms
+  together.
+
 ## 0.5.2 — 2026-12-17
 
 ### Security

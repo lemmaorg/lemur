@@ -34,7 +34,7 @@ body:
     id: os
     attributes:
       label: Operating system
-      options: [Windows, macOS, Linux (from source)]
+      options: [Windows, macOS (Apple Silicon), macOS (Intel), Linux (.deb), Linux (AppImage), From source]
     validations:
       required: true
   - type: dropdown

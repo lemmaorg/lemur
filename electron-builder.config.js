@@ -1,5 +1,5 @@
 /**
- * electron-builder configuration for Lemur (Windows + macOS).
+ * electron-builder configuration for Lemur (Windows, macOS and Linux).
  *
  * Architecture: the Electron wrapper (electron/ + package.json) goes into the
  * asar; the Python/Flask app is frozen separately by PyInstaller and shipped
@@ -19,6 +19,7 @@ const path = require('path');
 
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
+const isLinux = process.platform === 'linux';
 
 // Windows v1 ships UNSIGNED. Disable auto-discovery of any code-signing cert
 // in the machine's store — otherwise electron-builder tries to sign with
@@ -72,11 +73,13 @@ module.exports = {
   // The frozen backend ships unpacked under resources/. The whole folder's
   // contents land at resources/lemur-server/ on every platform; main.js
   // resolves the per-OS executable name inside it.
-  // The Windows window/taskbar icon is read at runtime from resources/icon.ico
-  // (macOS gets its icon from the generated .icns inside the .app bundle).
+  // The window/taskbar icon is read at runtime from resources/: icon.ico on
+  // Windows, icon.png on Linux (Electron can't use .ico there). macOS gets its
+  // icon from the generated .icns inside the .app bundle.
   extraResources: [
     { from: BACKEND_DIST, to: 'lemur-server' },
     ...(isWin ? [{ from: 'build/icon.ico', to: 'icon.ico' }] : []),
+    ...(isLinux ? [{ from: 'build/icon.png', to: 'icon.png' }] : []),
     // Logo for the native startup screen (shown before the backend can serve it).
     { from: 'static/lemurtext.png', to: 'lemurtext.png' },
   ],
@@ -133,6 +136,30 @@ module.exports = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
   },
+  // ── Linux ────────────────────────────────────────────────────────────────
+  // Two packages from one x64 build:
+  //   - .deb for Debian/Ubuntu: installs to /opt/Lemur with a menu entry, and
+  //     electron-builder's post-install script adds the AppArmor profile that
+  //     Ubuntu 24.04+ needs for Electron's sandbox.
+  //   - .AppImage for every other distro: one file, no install. It's also
+  //     what electron-updater updates in place (latest-linux.yml).
+  // The frozen backend links against the build machine's glibc, so CI builds
+  // on the oldest Ubuntu runner still offered (see build.yml).
+  linux: {
+    icon: 'build/icon.png',
+    category: 'Education',
+    target: [
+      { target: 'AppImage', arch: ['x64'] },
+      { target: 'deb',      arch: ['x64'] },
+    ],
+    artifactName: '${productName}-${version}-${arch}.${ext}',
+    synopsis: 'Speed reading, annotation and study for PDFs and EPUBs',
+    // .deb needs a maintainer; without one electron-builder demands an email
+    // in package.json's author, which Lemma doesn't publish.
+    maintainer: 'Lemma',
+    vendor: 'Lemma',
+  },
+
   dmg: {
     // Standard drag-to-Applications layout.
     contents: [

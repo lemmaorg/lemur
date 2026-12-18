@@ -7,8 +7,8 @@ Lemur ships as an Electron app that spawns a **frozen Python backend**
 Electron (Lemur)  →  resources/lemur-server/lemur-server[.exe]  →  Flask  →  UI
 ```
 
-Official installers for Windows and macOS (Apple Silicon) are built by GitHub
-Actions — see [Releases](#releases). You only need a local build to test
+Official installers for Windows, macOS (Apple Silicon and Intel) and Linux
+(.deb and AppImage) are built by GitHub Actions — see [Releases](#releases). You only need a local build to test
 packaging changes.
 
 ---
@@ -71,13 +71,30 @@ noticeably.
 ## Releases
 
 `.github/workflows/build.yml` is run manually (Actions → **Build installers** →
-Run workflow). Each platform builds on its own native runner and publishes the
-installer plus the auto-update metadata (`latest.yml`, `latest-mac.yml`) to a
-GitHub Release named after the version in `package.json`. Installed copies of
-Lemur check those releases and update themselves (Windows; macOS once builds
-are signed — see below).
+Run workflow). Each platform (Windows, macOS arm64, macOS Intel, Linux) builds
+on its own native runner, checks that the frozen backend starts and answers
+(and, on Linux, that the packaged app starts), and keeps its installers as a
+workflow artifact.
 
-To ship: bump `version` in `package.json`, push, run the workflow.
+- **Publish unticked (the default): a dry run.** Nothing is released; download
+  the installers from the run's **Artifacts** section to test them.
+- **Publish ticked:** the run first creates a draft Release named after the
+  version in `package.json`, and only once every platform has passed uploads
+  all installers plus the auto-update metadata (`latest.yml`,
+  `latest-mac.yml`, `latest-linux.yml`) and makes the Release live. The two
+  Mac builds' `latest-mac.yml` files are merged into one so both kinds of Mac
+  find their update.
+
+Installed copies of Lemur check those releases and update themselves (Windows
+and the Linux AppImage; macOS once builds are signed — see below).
+
+To ship: bump `version` in `package.json`, push, run the workflow with
+Publish ticked. If a platform fails, fix it and re-run the failed jobs; the
+draft waits.
+
+Runner deadlines to watch: Linux builds on `ubuntu-22.04` (oldest glibc, so the
+widest compatibility), which GitHub retires on 17 April 2027; Intel Macs build
+on `macos-15-intel`, GitHub's last Intel runner, due to go in 2027.
 
 ---
 
@@ -105,11 +122,15 @@ To ship: bump `version` in `package.json`, push, run the workflow.
   default Electron icon in Explorer; the installer, shortcuts and the running
   window all use `build/icon.ico`.
 - **macOS builds are ad-hoc signed** (`identity: '-'`) so Apple Silicon doesn't
-  report the app as "damaged"; users still see the right-click → Open prompt.
+  report the app as "damaged"; users still have to approve it once in System
+  Settings → Privacy & Security.
+- **Linux ships a .deb and an AppImage.** The .deb's post-install script adds
+  the AppArmor profile Ubuntu 24.04+ needs for Electron's sandbox; the
+  AppImage is the format electron-updater can update in place.
 
 ## Not yet done
 
 - **Code signing.** Unsigned Windows installers trigger SmartScreen; unsigned
-  macOS builds can't apply auto-updates and need right-click → Open on first
-  launch. Needs a Windows code-signing certificate and an Apple Developer
+  macOS builds can't apply auto-updates and must be approved in Privacy &
+  Security on first launch. Needs a Windows code-signing certificate and an Apple Developer
   Program membership (Developer ID + notarization).

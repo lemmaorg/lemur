@@ -1,27 +1,41 @@
 name: Build installers
 
-# Builds the Lemur desktop installers for Windows and macOS and publishes them,
-# with the auto-update metadata, as a GitHub Release of this repository.
+# Builds the Lemur desktop installers for Windows, macOS (Apple Silicon and
+# Intel) and Linux, and, when asked to, publishes them with the auto-update
+# metadata as a GitHub Release of this repository.
 #
-# 1. `draft` creates the Release for the version in package.json as a DRAFT
-#    (invisible to users and to the auto-updater).
+# 1. `draft` (publish runs only) creates the Release for the version in
+#    package.json as a DRAFT, invisible to users and to the auto-updater.
 # 2. Each matrix job, on its own native runner, freezes the Flask backend with
-#    PyInstaller, packages the Electron app with electron-builder and uploads
-#    the installer + latest.yml / latest-mac.yml to that draft.
-# 3. `publish` makes the Release live only once every platform succeeded.
+#    PyInstaller, checks that the frozen backend starts and answers, packages
+#    the Electron app with electron-builder, and keeps the installers as a
+#    workflow artifact. Nothing is uploaded to the Release here.
+# 3. `publish` (publish runs only, and only if every platform succeeded)
+#    collects every platform's files, merges the two macOS update files into
+#    one latest-mac.yml, uploads it all to the draft and makes it live.
 #
-# Creating the draft up front stops the two builds racing to create the
-# Release (the loser got "422 already_exists" and failed), and a failed
-# platform never leaves a half-finished release live. If a platform fails,
-# fix it and re-run the failed job: the draft is still there to upload to.
+# Why the uploads happen in one place: the arm64 and Intel Mac builds each
+# write a latest-mac.yml listing only their own architecture. Uploaded
+# separately, the second would replace the first and one kind of Mac would
+# stop finding updates. Merging first keeps both.
+#
+# A run with "Publish" unticked is a dry run: everything is built and tested,
+# and the installers can be downloaded from the run's Artifacts section, but
+# no release is created and no user gets an update.
+#
+# If a platform fails during a publish run, fix it and re-run the failed jobs:
+# the draft is still there, and `publish` runs once everything has passed.
 #
 # Installed copies of Lemur poll this repository's Releases for updates (see
 # `publish` in electron-builder.config.js).
 
-# Manual: a run publishes a live release to every user, so shipping is a
-# deliberate click (Actions → Build installers → Run workflow).
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the release (unticked = dry run: build and test only)'
+        type: boolean
+        default: false
 
 # Creating the Release and uploading assets needs write access to this repo.
 permissions:
@@ -30,6 +44,7 @@ permissions:
 jobs:
   draft:
     name: Create draft release
+    if: inputs.publish
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
@@ -57,23 +72,42 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: draft
+    # After a successful draft, or straight away on a dry run (draft skipped).
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
-      fail-fast: false       # one platform failing shouldn't cancel the other
+      fail-fast: false       # one platform failing shouldn't cancel the others
       matrix:
         include:
           - name: Windows (x64)
             os: windows-latest
+            id: win
             mac_arch: ''
           - name: macOS (Apple Silicon)
-            os: macos-15            # arm64 runner (macos-14 was retired by GitHub)
+            os: macos-15            # arm64 runner
+            id: mac-arm64
             mac_arch: arm64
-          # Intel Macs aren't built (Apple Silicon covers Macs from late 2020
-          # on). To add them back:
-          #   - name: macOS (Intel)
-          #     os: macos-13
-          #     mac_arch: x64
+          - name: macOS (Intel)
+            # GitHub's last Intel Mac runner. GitHub has said Intel macOS
+            # runners end with the macOS 15 image in 2027; Intel Mac builds
+            # end with it unless they move to cross-building.
+            os: macos-15-intel
+            id: mac-x64
+            mac_arch: x64
+          - name: Linux (x64)
+            # The frozen backend only runs on Linux systems whose glibc is at
+            # least as new as the build machine's, so build on the oldest
+            # Ubuntu runner GitHub offers (22.04, glibc 2.35: Ubuntu 22.04+,
+            # Debian 12+, Fedora 36+). GitHub retires it on 17 April 2027;
+            # move to ubuntu-24.04 (glibc 2.39) before then.
+            os: ubuntu-22.04
+            id: linux
+            mac_arch: ''
+
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - uses: actions/checkout@v7
@@ -95,30 +129,105 @@ jobs:
       - name: Freeze backend
         run: pyinstaller lemur-server.spec --noconfirm --distpath dist --workpath build_pyi
 
-      # ── Package the Electron app and publish it ─────────────────────────
+      # Start the frozen backend on its own, the way Electron does, and check
+      # it answers. Catches a module PyInstaller missed before anyone installs.
+      - name: Smoke-test the frozen backend
+        run: |
+          exe=dist/lemur-server/lemur-server
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          LEMUR_PORT=5799 LEMUR_DATA_DIR="$RUNNER_TEMP/lemur-smoke" "$exe" > backend.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5799/api/about > about.json 2>/dev/null && break
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          if ! grep -q '"version"' about.json 2>/dev/null; then
+            echo "::error::The frozen backend did not answer within 60 s"; cat backend.log; exit 1
+          fi
+          cat about.json
+
+      # ── Package the Electron app ────────────────────────────────────────
       - name: Install Node deps
         run: npm ci
 
-      - name: Build & publish installer + update metadata
+      - name: Build installers + update metadata
         env:
           LEMUR_BACKEND_DIST: dist/lemur-server
           LEMUR_OUTPUT_DIR: release
           LEMUR_MAC_ARCH: ${{ matrix.mac_arch }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          # The workflow's own token can publish to this repository's Releases.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --config electron-builder.config.js --publish always
+        run: npx electron-builder --config electron-builder.config.js --publish never
+
+      # Launch the packaged Linux app on a virtual display and check that it
+      # starts its backend and that the backend answers.
+      - name: Smoke-test the packaged app (Linux)
+        if: matrix.id == 'linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          xvfb-run -a release/linux-unpacked/lemur --no-sandbox > app.log 2>&1 &
+          ok=''
+          for i in $(seq 1 60); do
+            port=$(ss -ltnp 2>/dev/null | grep lemur-server | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)
+            if [ -n "$port" ] && curl -fsS "http://127.0.0.1:$port/api/about"; then ok=1; break; fi
+            sleep 1
+          done
+          pkill -f linux-unpacked/lemur || true
+          if [ -z "$ok" ]; then
+            echo "::error::The packaged app did not start its backend within 60 s"
+            cat app.log; cat /tmp/lemur-electron.log 2>/dev/null; exit 1
+          fi
+
+      - name: Keep the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: lemur-${{ matrix.id }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
+            release/latest*.yml
 
   publish:
     name: Publish release
-    needs: [draft, build]      # runs only if every platform built and uploaded
+    needs: [draft, build]      # runs only if every platform built and passed
+    if: inputs.publish
     runs-on: ubuntu-latest
     steps:
-      - name: Make the release live
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      # Each Mac build wrote a latest-mac.yml for its own architecture.
+      # electron-updater picks the file for the running Mac by name (arm64
+      # files carry "arm64"), so one file listing both serves both.
+      - name: Merge the macOS update files
+        run: |
+          pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import yaml
+          arm = yaml.safe_load(open('artifacts/lemur-mac-arm64/latest-mac.yml'))
+          x64 = yaml.safe_load(open('artifacts/lemur-mac-x64/latest-mac.yml'))
+          assert arm['version'] == x64['version'], (arm['version'], x64['version'])
+          merged = dict(arm)
+          merged['files'] = arm['files'] + x64['files']
+          yaml.safe_dump(merged, open('latest-mac.yml', 'w'), sort_keys=False)
+          print(open('latest-mac.yml').read())
+          EOF
+          rm artifacts/lemur-mac-*/latest-mac.yml
+
+      - name: Upload everything to the draft and make it live
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.draft.outputs.tag }}
         run: |
+          gh release upload "$TAG" artifacts/*/* latest-mac.yml --clobber
           gh release view "$TAG" --json assets --jq '.assets[].name'
           gh release edit "$TAG" --draft=false --latest

@@ -4,11 +4,11 @@
 
 <p align="center">
   A modular study platform for speed reading, annotation and knowledge mapping.<br>
-  A desktop app for Windows and macOS. Free and open source. Made by <b>Lemma</b>.
+  A desktop app for Windows, macOS and Linux. Free and open source. Made by <b>Lemma</b>.
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Download for Windows or macOS</b></a>
+  <a href="../../releases/latest"><b>Download for Windows, macOS or Linux</b></a>
   &nbsp;·&nbsp; no account &nbsp;·&nbsp; no cloud &nbsp;·&nbsp; no telemetry
 </p>
 
@@ -82,8 +82,9 @@ Get the latest installer from the [Releases](../../releases) page.
 
 - **Windows:** run `Lemur-Setup-<version>.exe`. The build isn't code-signed yet,
   so if SmartScreen warns, choose **More info → Run anyway**.
-- **macOS 13 or later (Apple Silicon):** open `Lemur-<version>-arm64.dmg` and
-  drag Lemur to Applications. The build isn't notarized yet, so macOS blocks it
+- **macOS 13 or later:** open `Lemur-<version>-arm64.dmg` (Apple Silicon: M1
+  and later) or `Lemur-<version>-x64.dmg` (Intel) and drag Lemur to
+  Applications. The build isn't notarized yet, so macOS blocks it
   the first time you open it. To allow it:
   1. Open Lemur once and click **Done** on the warning.
   2. Go to **System Settings → Privacy & Security**, scroll down to the
@@ -95,8 +96,14 @@ Get the latest installer from the [Releases](../../releases) page.
   run `xattr -dr com.apple.quarantine /Applications/Lemur.app` in Terminal and
   open it again.
 
-Lemur checks for new versions and updates itself (Windows today; macOS once
-builds are signed).
+- **Linux (x64):** on Debian or Ubuntu, install `Lemur-<version>-amd64.deb`
+  (`sudo apt install ./Lemur-<version>-amd64.deb`). On other distributions,
+  use `Lemur-<version>-x86_64.AppImage`: make it executable
+  (`chmod +x Lemur-*.AppImage`) and run it. Some distributions need `libfuse2`
+  for AppImages. Needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
+
+Lemur checks for new versions and updates itself (Windows and the Linux
+AppImage today; macOS once builds are signed).
 
 ## Your data
 
@@ -106,7 +113,7 @@ Your library, notes and settings live in a folder named **Lemur**:
 |---|---|
 | Windows | `%APPDATA%\Lemur` |
 | macOS | `~/Library/Application Support/Lemur` |
-| Linux | `~/.local/share/Lemur` |
+| Linux | `~/.config/Lemur` |
 
 Settings → Data & Backup can open this folder and make or restore backups.
 Upgrading from a release that stored data in a `Lemma` folder copies it into

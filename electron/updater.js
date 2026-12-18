@@ -8,6 +8,7 @@
  *
  * Platform reality:
  *   - Windows: works on unsigned NSIS builds — live today.
+ *   - Linux:   the AppImage updates itself in place (latest-linux.yml).
  *   - macOS:   Squirrel.Mac only APPLIES updates to a signed + notarized app.
  *     On an unsigned Mac build checkForUpdates() fails; we just log it and do
  *     nothing (no error dialogs). Once the Mac build is signed, this same code
