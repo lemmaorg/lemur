@@ -169,7 +169,9 @@ jobs:
           xvfb-run -a release/linux-unpacked/lemur --no-sandbox > app.log 2>&1 &
           ok=''
           for i in $(seq 1 60); do
-            port=$(ss -ltnp 2>/dev/null | grep lemur-server | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)
+            # `|| true`: Actions runs bash with -e and pipefail, so a grep that
+            # finds nothing yet (backend still starting) would end the script.
+            port=$(ss -ltnp 2>/dev/null | grep lemur-server | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2 || true)
             if [ -n "$port" ] && curl -fsS "http://127.0.0.1:$port/api/about"; then ok=1; break; fi
             sleep 1
           done
