@@ -82,9 +82,18 @@ Get the latest installer from the [Releases](../../releases) page.
 
 - **Windows:** run `Lemur-Setup-<version>.exe`. The build isn't code-signed yet,
   so if SmartScreen warns, choose **More info → Run anyway**.
-- **macOS (Apple Silicon):** open `Lemur-<version>-arm64.dmg` and drag Lemur to
-  Applications. The build isn't notarized yet, so the first time, **right-click
-  the app → Open → Open**.
+- **macOS 13 or later (Apple Silicon):** open `Lemur-<version>-arm64.dmg` and
+  drag Lemur to Applications. The build isn't notarized yet, so macOS blocks it
+  the first time you open it. To allow it:
+  1. Open Lemur once and click **Done** on the warning.
+  2. Go to **System Settings → Privacy & Security**, scroll down to the
+     message about Lemur, and click **Open Anyway**.
+  3. Open Lemur again and confirm with **Open Anyway** (you may be asked for
+     your password).
+
+  You only need to do this once. If macOS instead says the app "is damaged",
+  run `xattr -dr com.apple.quarantine /Applications/Lemur.app` in Terminal and
+  open it again.
 
 Lemur checks for new versions and updates itself (Windows today; macOS once
 builds are signed).
