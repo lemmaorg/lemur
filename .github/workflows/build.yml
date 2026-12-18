@@ -151,7 +151,17 @@ jobs:
       - name: Install Node deps
         run: npm ci
 
+      # Building the .dmg occasionally freezes on GitHub's Mac runners (it
+      # built in 3.5 min on one run and hung until the job limit on the next);
+      # Spotlight indexing the disk image mid-build is a known cause. Turn
+      # indexing off on the runner, and give the step its own limit so a
+      # freeze fails in minutes. Re-run the failed job if it still happens.
+      - name: Turn off Spotlight indexing (macOS)
+        if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off || true
+
       - name: Build installers + update metadata
+        timeout-minutes: 15
         env:
           LEMUR_BACKEND_DIST: dist/lemur-server
           LEMUR_OUTPUT_DIR: release
