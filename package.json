@@ -1,7 +1,7 @@
 {
   "name": "lemur",
   "productName": "Lemur",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Lemur — a modular study platform for speed reading, annotation and knowledge mapping. Made by Lemma.",
   "author": "Lemma",
   "license": "AGPL-3.0-or-later",
@@ -31,5 +31,10 @@
   "dependencies": {
     "@xhayper/discord-rpc": "^1.5.1",
     "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }

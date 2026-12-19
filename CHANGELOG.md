@@ -3,7 +3,7 @@
 All notable changes to Lemur. Versions follow the version in `package.json`;
 installers are on the [Releases](../../releases) page.
 
-## Unreleased
+## 0.5.3 — 2026-12-19
 
 ### Added
 - **Linux installers:** a `.deb` for Debian and Ubuntu, and an AppImage for
@@ -14,6 +14,12 @@ installers are on the [Releases](../../releases) page.
 - The release workflow tests every platform's build before keeping it, can do
   a dry run that builds without releasing, and publishes all platforms
   together.
+- macOS builds turn off Spotlight indexing and stop packaging after 15
+  minutes, so a stuck build fails quickly and can be re-run.
+
+### Security
+- Updated `semver` inside the auto-updater to 7.8.6 (fixes a moderate
+  denial-of-service bug in version parsing, GHSA-rfgr-cjwv-66j6).
 
 ## 0.5.2 — 2026-12-17
 
