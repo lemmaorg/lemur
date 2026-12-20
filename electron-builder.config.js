@@ -161,6 +161,10 @@ module.exports = {
   },
 
   dmg: {
+    // No .dmg.blockmap: updates download the zip, never the dmg, so its block
+    // map is unused, and building it froze the Apple Silicon CI build three
+    // times (electron-builder 26.18.1, after the dmg itself was finished).
+    writeUpdateInfo: false,
     // Standard drag-to-Applications layout.
     contents: [
       { x: 130, y: 220, type: 'file' },

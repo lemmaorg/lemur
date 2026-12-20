@@ -14,8 +14,9 @@ installers are on the [Releases](../../releases) page.
 - The release workflow tests every platform's build before keeping it, can do
   a dry run that builds without releasing, and publishes all platforms
   together.
-- macOS builds turn off Spotlight indexing and stop packaging after 15
-  minutes, so a stuck build fails quickly and can be re-run.
+- macOS builds no longer make a block map for the `.dmg` (updates use the
+  zip), which fixes the Apple Silicon build freezing in CI. Packaging also
+  stops after 15 minutes, so any other freeze fails quickly.
 
 ### Security
 - Updated `semver` inside the auto-updater to 7.8.6 (fixes a moderate
